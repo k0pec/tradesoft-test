@@ -1,0 +1,153 @@
+networks:
+  monitoring_net:
+    driver: bridge
+    ipam:
+      config:
+        - subnet: 172.20.0.0/16
+
+services:
+  nginx:
+    build:
+      context: ./docker/nginx
+      dockerfile: Dockerfile
+    image: custom-nginx
+    container_name: nginx
+    restart: always
+    networks:
+      monitoring_net:
+        ipv4_address: 172.20.0.10
+    ports:
+      - "80:80"
+    volumes:
+      - /srv/nginx/conf/nginx.conf:/etc/nginx/nginx.conf:ro
+      - /srv/nginx/conf/conf.d:/etc/nginx/conf.d:ro
+      - /srv/nginx/conf/GeoLite2-Country.mmdb:/etc/nginx/GeoLite2-Country.mmdb:ro
+      - /srv/nginx/logs:/var/log/nginx
+      - /srv/www/html:/var/www/html:ro
+    depends_on:
+      - php-fpm
+
+  php-fpm:
+    build:
+      context: ./docker/php
+      dockerfile: Dockerfile
+    image: custom-php
+    container_name: php-fpm
+    restart: always
+    networks:
+      monitoring_net:
+        ipv4_address: 172.20.0.13
+    volumes:
+      - /srv/www/html:/var/www/html:ro
+      - /srv/php/php-fpm.conf:/usr/local/php/etc/php-fpm.conf:ro
+    expose:
+      - "9000"
+
+  mysql:
+    image: mysql:latest
+    container_name: mysql
+    restart: always
+    networks:
+      monitoring_net:
+        ipv4_address: 172.20.0.20
+    environment:
+      MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD}
+      MYSQL_DATABASE: nginx_logs
+    volumes:
+      - /srv/mysql/conf:/etc/mysql/conf.d
+      - /srv/mysql/logs:/var/log/mysql
+      - /srv/mysql/data:/var/lib/mysql
+      - /srv/sql/init.sql:/docker-entrypoint-initdb.d/init.sql:ro
+
+  node-exporter:
+    image: prom/node-exporter:latest
+    container_name: node-exporter
+    restart: always
+    networks:
+      monitoring_net:
+        ipv4_address: 172.20.0.40
+    volumes:
+      - /proc:/host/proc:ro
+      - /sys:/host/sys:ro
+      - /:/rootfs:ro
+    command:
+      - "--path.procfs=/host/proc"
+      - "--path.sysfs=/host/sys"
+      - "--path.rootfs=/rootfs"
+
+  cadvisor:
+    image: gcr.io/cadvisor/cadvisor:latest
+    container_name: cadvisor
+    restart: always
+    privileged: true
+    networks:
+      monitoring_net:
+        ipv4_address: 172.20.0.41
+    volumes:
+      - /:/rootfs:ro
+      - /var/run:/var/run:ro
+      - /sys:/sys:ro
+      - /var/lib/docker/:/var/lib/docker:ro
+      - /dev/disk/:/dev/disk:ro
+
+  nginx-exporter:
+    image: nginx/nginx-prometheus-exporter:latest
+    container_name: nginx-exporter
+    restart: always
+    networks:
+      monitoring_net:
+        ipv4_address: 172.20.0.42
+    command:
+      - "-nginx.scrape-uri=http://172.20.0.10:8080/stub_status"
+
+  mysql-exporter:
+    image: prom/mysqld-exporter:v0.17.2
+    container_name: mysql-exporter
+    restart: always
+    networks:
+      monitoring_net:
+        ipv4_address: 172.20.0.43
+    command:
+      - "--mysqld.username=exporter"
+      - "--mysqld.address=mysql:3306"
+    environment:
+      MYSQLD_EXPORTER_PASSWORD: "${MYSQL_EXPORTER_PASSWORD}"
+
+  prometheus:
+    image: prom/prometheus:latest
+    container_name: prometheus
+    restart: always
+    networks:
+      monitoring_net:
+        ipv4_address: 172.20.0.30
+    volumes:
+      - /srv/prometheus/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+
+  grafana:
+    image: grafana/grafana:latest
+    container_name: grafana
+    restart: always
+    networks:
+      monitoring_net:
+        ipv4_address: 172.20.0.31
+    environment:
+      GF_SECURITY_ADMIN_PASSWORD: ${GRAFANA_ADMIN_PASSWORD}
+    volumes:
+      - /srv/grafana/provisioning:/etc/grafana/provisioning:ro
+      - /srv/grafana/dashboards:/var/lib/grafana/dashboards:ro
+
+  fluentd:
+    build:
+      context: ./docker/fluentd
+      dockerfile: Dockerfile
+    image: custom-fluentd
+    container_name: fluentd
+    restart: always
+    networks:
+      monitoring_net:
+        ipv4_address: 172.20.0.50
+    volumes:
+      - /srv/nginx/logs:/var/log/nginx:ro
+      - /srv/fluentd/fluent.conf:/fluentd/etc/fluent.conf:ro
+    depends_on:
+      - mysql

@@ -1,0 +1,19 @@
+- name: Установка базовых пакетов
+  apt:
+    name:
+      - apt-transport-https
+      - ca-certificates
+      - curl
+      - gnupg
+      - lsb-release
+      - python3-pip
+      - python3-setuptools
+    state: present
+    update_cache: yes
+
+- name: Добавление записи в /etc/hosts
+  local_action: ansible.builtin.lineinfile
+  args:
+    path: "/etc/hosts"
+    line: "{{ ansible_host }} first.tst second.tst grafana.tst prometheus.tst"
+    state: present

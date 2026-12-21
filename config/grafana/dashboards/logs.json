@@ -1,0 +1,27 @@
+{
+  "title": "Nginx Logs",
+  "panels": [
+    {
+      "title": "Последние 100 записей логов Nginx",
+      "type": "table",
+      "datasource": "MySQL",
+      "targets": [
+        {
+          "rawSql": "SELECT timestamp, server_name, remote_addr, request, status, request_time, upstream_time, geoip_country_code FROM nginx_access_log ORDER BY timestamp DESC LIMIT 100",
+          "format": "table"
+        }
+      ]
+    },
+    {
+      "title": "Количество запросов по виртуальным хостам",
+      "type": "graph",
+      "datasource": "MySQL",
+      "targets": [
+        {
+          "rawSql": "SELECT FROM_UNIXTIME(timestamp) AS time, server_name, COUNT(*) AS count FROM nginx_access_log WHERE timestamp > UNIX_TIMESTAMP(NOW() - INTERVAL 1 HOUR) GROUP BY time, server_name",
+          "format": "time_series"
+        }
+      ]
+    }
+  ]
+}

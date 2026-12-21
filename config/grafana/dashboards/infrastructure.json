@@ -1,0 +1,37 @@
+{
+  "title": "Infrastructure",
+  "panels": [
+    {
+      "title": "Node CPU Usage",
+      "type": "graph",
+      "datasource": "Prometheus",
+      "targets": [
+        {"expr": "100 - (avg(rate(node_cpu_seconds_total{mode=\"idle\"}[5m])) * 100)"}
+      ]
+    },
+    {
+      "title": "Container Memory",
+      "type": "graph",
+      "datasource": "Prometheus",
+      "targets": [
+        {"expr": "container_memory_usage_bytes{name!=\"\"}"}
+      ]
+    },
+    {
+      "title": "Nginx Active Connections",
+      "type": "stat",
+      "datasource": "Prometheus",
+      "targets": [
+        {"expr": "nginx_connections_active"}
+      ]
+    },
+    {
+      "title": "MySQL Connections",
+      "type": "stat",
+      "datasource": "Prometheus",
+      "targets": [
+        {"expr": "mysql_global_status_threads_connected"}
+      ]
+    }
+  ]
+}

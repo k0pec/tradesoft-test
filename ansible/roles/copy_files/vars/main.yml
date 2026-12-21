@@ -1,0 +1,9 @@
+conf_templates:
+  - { src: "env.j2",
+      dest: ".env", mode: "0600" }
+  - { src: "fluentd_conf.j2",
+      dest: "fluentd/fluent.conf", mode: "0600" }
+  - { src: "mysql_exporter_cnf.j2",
+      dest: "mysql-exporter/myql_exporter.cnf", mode: "0600" }
+  - { src: "init_sql.j2",
+      dest: "sql/init.sql", mode: "0600" }

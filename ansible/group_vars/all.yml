@@ -1,0 +1,110 @@
+---
+# Учетные данные. Изменить перед деплоем.
+mysql_root_password: "rootpass123"
+mysql_exporter_user: "exporter"
+mysql_exporter_password: "exporterpass123"
+grafana_admin_password: "admin"
+fluentd_user: "fluentd"
+fluentd_password: "fluentdpass123"
+grafana_user: "grafana"
+grafana_password: "grafanapass123"
+
+# Корень репозитория
+repo_root: "{{ playbook_dir }}/.."
+
+# Корень директорий на целевом хосте
+srv_root: /srv
+
+# Директории, которые нужно создать до копирования файлов
+srv_directories:
+  #- "{{ srv_root }}/docker-compose"
+  - "{{ srv_root }}/docker/nginx"
+  - "{{ srv_root }}/docker/php"
+  - "{{ srv_root }}/nginx/conf"
+  - "{{ srv_root }}/nginx/conf/conf.d"
+  - "{{ srv_root }}/nginx/logs"
+  - "{{ srv_root }}/php"
+  - "{{ srv_root }}/mysql/conf"
+  - "{{ srv_root }}/mysql/logs"
+  - "{{ srv_root }}/mysql/data"
+  - "{{ srv_root }}/prometheus"
+  - "{{ srv_root }}/grafana/provisioning/datasources"
+  - "{{ srv_root }}/grafana/provisioning/dashboards"
+  - "{{ srv_root }}/grafana/dashboards"
+  - "{{ srv_root }}/fluentd"
+  - "{{ srv_root }}/mysql-exporter"
+  - "{{ srv_root }}/sql"
+  - "{{ srv_root }}/www/html/first.tst"
+  - "{{ srv_root }}/www/html/second.tst"
+  - "{{ srv_root }}/docker/fluentd"
+
+# Список файлов для копирования.
+project_files:
+  # --- docker-compose и переменные окружения ---
+  - { src: "docker-compose.yml", 
+      dest: "docker-compose.yml" }
+  #- { src: ".env",
+  #    dest: ".env", mode: "0600" }
+
+  # --- Dockerfile'ы ---
+  - { src: "docker/nginx/Dockerfile", 
+      dest: "docker/nginx/Dockerfile" }
+  - { src: "docker/php/Dockerfile",
+      dest: "docker/php/Dockerfile" }
+  - { src: "docker/fluentd/Dockerfile", 
+      dest: "docker/fluentd/Dockerfile" }
+
+  # --- Конфигурация Nginx ---
+  - { src: "config/nginx/nginx.conf", 
+      dest: "nginx/conf/nginx.conf" }
+  - { src: "config/nginx/conf.d/first.tst.conf", 
+      dest: "nginx/conf/conf.d/first.tst.conf" }
+  - { src: "config/nginx/conf.d/second.tst.conf",
+      dest: "nginx/conf/conf.d/second.tst.conf" }
+  - { src: "config/nginx/conf.d/grafana.tst.conf",
+      dest: "nginx/conf/conf.d/grafana.tst.conf" }
+  - { src: "config/nginx/conf.d/prometheus.tst.conf", 
+      dest: "nginx/conf/conf.d/prometheus.tst.conf" }
+  - { src: "config/nginx/GeoLite2-Country.mmdb", 
+      dest: "nginx/conf/GeoLite2-Country.mmdb" }
+
+  # --- Конфигурация PHP-FPM ---
+  - { src: "config/php/php-fpm.conf", 
+      dest: "php/php-fpm.conf" }
+
+  # --- Конфигурация Prometheus ---
+  - { src: "config/prometheus/prometheus.yml", 
+      dest: "prometheus/prometheus.yml" }
+
+  # --- Provisioning Grafana ---
+  - { src: "config/grafana/provisioning/datasources/datasources.yaml",
+      dest: "grafana/provisioning/datasources/datasources.yaml" }
+  - { src: "config/grafana/provisioning/dashboards/dashboards.yaml",
+      dest: "grafana/provisioning/dashboards/dashboards.yaml" }
+
+  # --- Дашборды Grafana ---
+  - { src: "config/grafana/dashboards/infrastructure.json",
+      dest: "grafana/dashboards/infrastructure.json" }
+  - { src: "config/grafana/dashboards/logs.json",
+      dest: "grafana/dashboards/logs.json" }
+
+  # --- Конфигурация Fluentd ---
+  #- { src: "config/fluentd/fluent.conf", 
+  #    dest: "fluentd/fluent.conf" }
+
+  # --- SQL-инициализация ---
+  #- { src: "sql/init.sql", 
+  #    dest: "sql/init.sql" }
+
+  # --- PHP-скрипты ---
+  - { src: "www/html/first.tst/index.php",  
+      dest: "www/html/first.tst/index.php" }
+  - { src: "www/html/second.tst/index.php", 
+      dest: "www/html/second.tst/index.php" }
+
+# Путь к базе GeoIP2 на целевом хосте (проверяется отдельно, в Git не хранится)
+geoip_db_dest: "{{ srv_root }}/nginx/conf/GeoLite2-Country.mmdb"
+
+# Лицензионный ключ MaxMind для скачивания GeoLite2-Country.mmdb.
+# Получить: https://www.maxmind.com/en/accounts/current/license-key
+maxmind_license_key: "TOKEN"

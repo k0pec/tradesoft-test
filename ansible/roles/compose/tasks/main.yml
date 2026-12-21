@@ -1,0 +1,102 @@
+---
+# ============================================================
+# Запуск сервисов из docker-compose.yml на целевом хосте
+# ============================================================
+
+- name: Проверка, что docker-compose.yml существует на хосте
+  ansible.builtin.stat:
+    path: "{{ srv_root }}/docker-compose.yml"
+  register: compose_file
+
+- name: Остановка playbook, если docker-compose.yml отсутствует
+  ansible.builtin.fail:
+    msg: >
+      Файл {{ srv_root }}/docker-compose/docker-compose.yml не найден.
+      Убедитесь, что роль copy_files выполнилась успешно.
+  when: not compose_file.stat.exists
+
+- name: Проверка, что .env существует на хосте
+  ansible.builtin.stat:
+    path: "{{ srv_root }}/.env"
+  register: env_file
+
+- name: Предупреждение, если .env отсутствует
+  ansible.builtin.debug:
+    msg: >
+      Файл {{ srv_root }}/.env не найден.
+      Переменные MYSQL_ROOT_PASSWORD, MYSQL_EXPORTER_PASSWORD,
+      GRAFANA_ADMIN_PASSWORD не будут подставлены в compose —
+      контейнеры могут не запуститься.
+  when: not env_file.stat.exists
+
+- name: Проверка, что база GeoLite2-Country.mmdb существует на хосте
+  ansible.builtin.stat:
+    path: "{{ geoip_db_dest }}"
+  register: geoip_db_check
+
+- name: Остановка playbook, если база GeoIP2 отсутствует
+  ansible.builtin.debug:
+    msg: >
+      Файл {{ geoip_db_dest }} не найден. Nginx не сможет стартовать
+      без базы GeoLite2-Country.mmdb. Убедитесь, что задача скачивания
+      базы в роли copy_files выполнилась успешно и maxmind_license_key
+      корректен.
+  when: not geoip_db_check.stat.exists
+
+- name: Остановка и удаление существующих контейнеров (опционально)
+  ansible.builtin.command:
+    cmd: docker compose down --remove-orphans
+    chdir: "{{ srv_root }}"
+  changed_when: false
+
+- name: Сборка образов без запуска
+  ansible.builtin.command:
+    cmd: docker compose build
+    chdir: "{{ srv_root }}"
+  register: compose_build
+  changed_when: "'Successfully built' in compose_build.stdout or 'Successfully tagged' in compose_build.stdout"
+
+- name: Запуск сервисов
+  ansible.builtin.command:
+    cmd: docker compose up -d --remove-orphans
+    chdir: "{{ srv_root }}"
+  register: compose_up
+  changed_when: "'Started' in compose_up.stderr or 'Created' in compose_up.stderr or 'Recreated' in compose_up.stderr"
+
+# - name: Ожидание, пока все контейнеры перейдут в состояние running
+#   ansible.builtin.command:
+#     cmd: docker compose ps --format json
+#     chdir: "{{ srv_root }}"
+#   register: compose_ps
+#   until: >
+#     compose_ps.rc == 0 and
+#     (compose_ps.stdout | from_json | selectattr('State', 'equalto', 'running') | list | length) ==
+#     (compose_ps.stdout | from_json | length)
+#   retries: 30
+#   delay: 2
+#   changed_when: false
+
+# - name: Вывод статуса запущенных контейнеров
+#   ansible.builtin.debug:
+#     msg: "{{ compose_ps.stdout | from_json | map(attribute='Name') | list }}"
+
+# - name: Проверка доступности эндпоинтов через Nginx
+#   ansible.builtin.local_action: ansible.builtin.uri
+#   args:
+#     url: "http://{{ ansible_host }}{{ item.path }}"
+#     headers:
+#       Host: "{{ item.host }}"
+#     status_code: "{{ item.status_codes }}"
+#     timeout: 30
+#     follow_redirects: "{{ item.follow_redirects | default('none') }}"
+#   register: endpoint_checks
+#   until: endpoint_checks.status in item.status_codes
+#   retries: 15
+#   delay: 2
+#   changed_when: false
+#   failed_when: false
+#   loop:
+#     - { host: "first.tst", path: "/", status_codes: [200] }
+#     - { host: "second.tst", path: "/", status_codes: [200] }
+#     - { host: "grafana.tst", path: "/", status_codes: [200, 302], follow_redirects: "none" }
+#     - { host: "prometheus.tst", path: "/", status_codes: [200] }

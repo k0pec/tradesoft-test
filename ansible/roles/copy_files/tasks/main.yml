@@ -1,0 +1,58 @@
+---
+- name: Копирование файлов проекта на целевой хост
+  ansible.builtin.copy:
+    src: "{{ repo_root }}/{{ item.src }}"
+    dest: "{{ srv_root }}/{{ item.dest }}"
+    mode: "0644"
+  loop: "{{ project_files }}"
+
+- name: Генерация конфигураций из шаблона
+  ansible.builtin.template:
+    src: "{{ item.src }}"
+    dest: "{{ srv_root }}/{{ item.dest }}"
+    owner: root
+    group: root
+    mode: "0644"
+  loop: "{{ conf_templates }}"
+
+# --- Скачивание базы GeoLite2-Country.mmdb с использованием license key ---
+- name: Проверка, что maxmind_license_key задан
+  ansible.builtin.assert:
+    that:
+      - maxmind_license_key is defined
+      - maxmind_license_key | length > 0
+    fail_msg: >
+      Переменная maxmind_license_key не задана.
+    quiet: true
+
+- name: Скачивание базы GeoLite2-Country.mmdb
+  ansible.builtin.get_url:
+    url: "https://download.maxmind.com/app/geoip_download?edition_id=GeoLite2-Country&license_key={{ maxmind_license_key }}&suffix=mmdb"
+    dest: "{{ geoip_db_dest }}"
+    mode: '0644'
+    force: yes
+    timeout: 60
+    headers:
+      Accept: "application/octet-stream"
+  no_log: true
+  register: geoip_download
+  ignore_errors: true
+
+- name: Проверка, что база GeoLite2-Country.mmdb скачана
+  ansible.builtin.stat:
+    path: "{{ geoip_db_dest }}"
+  register: geoip_db
+
+- name: Предупреждение, если база не скачана
+  ansible.builtin.debug:
+    msg: >
+      ВНИМАНИЕ: файл {{ geoip_db_dest }} не найден.
+      Проверьте правильность maxmind_license_key и доступ к download.maxmind.com.
+  when: not geoip_db.stat.exists
+
+- name: Копирование GeoLite2-Country.mmdb с файловой системы
+  ansible.builtin.copy:
+    src: "{{ repo_root }}/config/nginx/GeoLite2-Country.mmdb"
+    dest: "{{ srv_root }}/nginx/conf/GeoLite2-Country.mmdb"
+    mode: "0644"
+  when: not geoip_db.stat.exists

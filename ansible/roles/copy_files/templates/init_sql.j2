@@ -1,0 +1,32 @@
+CREATE DATABASE IF NOT EXISTS nginx_logs;
+USE nginx_logs;
+
+CREATE TABLE IF NOT EXISTS nginx_access_log (
+    id INT AUTO_INCREMENT PRIMARY KEY,
+    timestamp DECIMAL(16,3),
+    request_time DECIMAL(10,6),
+    upstream_time DECIMAL(10,6),
+    remote_addr VARCHAR(45),
+    remote_user VARCHAR(255),
+    time_local VARCHAR(64),
+    request TEXT,
+    status INT,
+    body_bytes_sent BIGINT,
+    http_referer TEXT,
+    http_user_agent TEXT,
+    geoip_country_code CHAR(2),
+    server_name VARCHAR(255),
+    INDEX idx_timestamp (timestamp),
+    INDEX idx_server_name (server_name)
+);
+
+CREATE USER IF NOT EXISTS '{{ fluentd_user }}'@'%' IDENTIFIED BY '{{ fluentd_password }}';
+GRANT INSERT ON nginx_logs.* TO '{{ fluentd_user }}'@'%';
+
+CREATE USER IF NOT EXISTS '{{ grafana_user }}'@'%' IDENTIFIED BY '{{ grafana_password }}';
+GRANT SELECT ON nginx_logs.* TO '{{ grafana_user }}'@'%';
+
+CREATE USER IF NOT EXISTS '{{ mysql_exporter_user }}'@'%' IDENTIFIED BY '{{ mysql_exporter_password }}';
+GRANT PROCESS, REPLICATION CLIENT, SELECT ON *.* TO '{{ mysql_exporter_user }}'@'%';
+
+FLUSH PRIVILEGES;

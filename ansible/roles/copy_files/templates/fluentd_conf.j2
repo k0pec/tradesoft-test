@@ -1,0 +1,22 @@
+<source>
+  @type tail
+  path /var/log/nginx/access.log
+  pos_file /var/log/fluentd/nginx.access.pos
+  tag nginx.access
+  format json
+  time_key timestamp
+  time_format %s
+</source>
+
+<match nginx.access>
+  @type mysql_bulk
+  host 172.20.0.20
+  port 3306
+  database nginx_logs
+  username {{ fluentd_user }}
+  password {{ fluentd_password }}
+  column_names timestamp,request_time,upstream_time,remote_addr,remote_user,time_local,request,status,body_bytes_sent,http_referer,http_user_agent,geoip_country_code,server_name
+  key_names timestamp,request_time,upstream_time,remote_addr,remote_user,time_local,request,status,body_bytes_sent,http_referer,http_user_agent,geoip_country_code,server_name
+  table nginx_access_log
+  flush_interval 5s
+</match>
